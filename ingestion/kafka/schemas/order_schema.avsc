@@ -1,0 +1,29 @@
+{
+  "type": "record",
+  "name": "Order",
+  "namespace": "com.ecommerce.events",
+  "doc": "Avro schema for ecommerce order events. Registered in Confluent Schema Registry. All Kafka producers must use this schema — breaks at publish time if incompatible.",
+  "fields": [
+    { "name": "order_id",      "type": "string" },
+    { "name": "customer_id",   "type": "string" },
+    { "name": "order_status",  "type": { "type": "enum", "name": "OrderStatus", "symbols": ["pending","confirmed","shipped","delivered","cancelled","returned"] } },
+    { "name": "total_amount",  "type": { "type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 2 } },
+    { "name": "currency",      "type": "string", "default": "USD" },
+    { "name": "items", "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "OrderItem",
+          "fields": [
+            { "name": "product_id", "type": "string" },
+            { "name": "qty",        "type": "long" },
+            { "name": "unit_price", "type": { "type": "bytes", "logicalType": "decimal", "precision": 18, "scale": 2 } }
+          ]
+        }
+      }
+    },
+    { "name": "placed_at",     "type": { "type": "long", "logicalType": "timestamp-millis" } },
+    { "name": "updated_at",    "type": { "type": "long", "logicalType": "timestamp-millis" } },
+    { "name": "metadata",      "type": { "type": "map", "values": "string" }, "default": {} }
+  ]
+}

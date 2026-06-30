@@ -1,0 +1,72 @@
+# Spark on Kubernetes — SparkApplication CRD (Spark Operator)
+# Install operator first: helm install spark-operator spark-operator/spark-operator
+#
+# Submit a job:  kubectl apply -f infrastructure/k8s/spark-deployment.yaml
+# Monitor:       kubectl get sparkapplication -n data-platform
+
+apiVersion: sparkoperator.k8s.io/v1beta2
+kind: SparkApplication
+metadata:
+  name: ecommerce-bronze-orders
+  namespace: data-platform
+spec:
+  type: Python
+  pythonVersion: "3"
+  mode: cluster
+  image: your-registry/ecommerce-spark:3.5.1
+  imagePullPolicy: Always
+  mainApplicationFile: "local:///app/processing/spark/bronze/ingest_orders.py"
+  arguments:
+    - "--mode"
+    - "batch"
+    - "--date"
+    - "$(DATE)"       # injected by Airflow KubernetesPodOperator
+
+  sparkVersion: "3.5.1"
+
+  restartPolicy:
+    type: OnFailure
+    onFailureRetries: 2
+    onFailureRetryInterval: 60
+
+  driver:
+    cores: 1
+    memory: "2g"
+    serviceAccount: spark-driver
+    labels:
+      app: ecommerce-pipeline
+      layer: bronze
+
+  executor:
+    cores: 2
+    instances: 5
+    memory: "4g"
+    labels:
+      app: ecommerce-pipeline
+      layer: bronze
+
+  sparkConf:
+    "spark.sql.extensions":                          "io.delta.sql.DeltaSparkSessionExtension"
+    "spark.sql.catalog.spark_catalog":               "org.apache.spark.sql.delta.catalog.DeltaCatalog"
+    "spark.sql.adaptive.enabled":                    "true"
+    "spark.hadoop.fs.s3a.endpoint":                  "http://minio:9000"
+    "spark.hadoop.fs.s3a.access.key":                "$(S3_ACCESS_KEY)"
+    "spark.hadoop.fs.s3a.secret.key":                "$(S3_SECRET_KEY)"
+    "spark.hadoop.fs.s3a.path.style.access":         "true"
+
+  volumes:
+    - name: pipeline-config
+      configMap:
+        name: pipeline-config
+
+  driver:
+    volumeMounts:
+      - name: pipeline-config
+        mountPath: /app/config
+
+  monitoring:
+    exposeDriverMetrics: true
+    exposeExecutorMetrics: true
+    prometheus:
+      jmxExporterJar: "/prometheus/jmx_prometheus_javaagent-0.11.0.jar"
+      port: 8090

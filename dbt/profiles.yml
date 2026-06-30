@@ -1,0 +1,22 @@
+ecommerce_trino:
+  target: dev
+  outputs:
+    dev:
+      type: trino
+      method: none
+      host: localhost
+      port: 8090
+      database: hive     # Hive catalog registered in Trino
+      schema: dbt_dev
+      threads: 4
+
+    prod:
+      type: trino
+      method: ldap
+      host: trino.internal.yourcompany.com
+      port: 443
+      database: hive
+      schema: marts
+      threads: 16
+      user: "{{ env_var('TRINO_USER') }}"
+      password: "{{ env_var('TRINO_PASSWORD') }}"
